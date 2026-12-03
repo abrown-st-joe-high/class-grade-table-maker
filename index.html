@@ -36,9 +36,37 @@
   <h1>Grade Table Maker</h1>
 
   <label for="students">Classes and students</label>
-  <textarea id="students" rows="8">period 1; sa, sb, sc
-period 2; sd, se, sf</textarea>
-  <p class="hint">One class per line: class name; then students separated by commas. Extra lines without a semicolon are added to the class above.</p>
+  <textarea id="students" rows="10">period 1; sa, sb, sc
+period 2; sd, se, sf
+
+2nd;
+a
+b
+c
+
+3rd;
+a
+b
+d</textarea>
+  <p class="hint">Either style works, and you can mix them: "class; student, student" on one line, or "class;" followed by one student per line. A line with a semicolon starts a new class; blank lines are ignored.</p>
+
+  <div class="row">
+    <label style="display:inline">Names are typed as:
+      <select id="inFmt">
+        <option value="fl">First Last (or single names), commas allowed between students</option>
+        <option value="lf">Last, First (one student per line)</option>
+      </select>
+    </label>
+  </div>
+  <div class="row">
+    <label style="display:inline">Show names on the table as:
+      <select id="outFmt">
+        <option value="asis">Same as typed</option>
+        <option value="lf">Last, First</option>
+        <option value="fl">First Last</option>
+      </select>
+    </label>
+  </div>
 
   <label for="cols">Column names (grade categories)</label>
   <textarea id="cols" rows="2">CtoF, FtoC, Pythagorean</textarea>
@@ -63,7 +91,7 @@ function esc(s) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function parseClasses(text) {
+function parseClasses(text, lastFirst) {
   const classes = [];
   let current = null;
   text.split('\n').forEach(line => {
@@ -73,16 +101,39 @@ function parseClasses(text) {
     if (i !== -1) {
       current = { name: line.slice(0, i).trim(), students: [] };
       classes.push(current);
-      line = line.slice(i + 1);
+      line = line.slice(i + 1).trim();
     }
     if (!current) return;
-    line.split(',').map(s => s.trim()).filter(Boolean).forEach(s => current.students.push(s));
+    if (lastFirst) {
+      // commas belong to the name, so each line is one student
+      if (line) current.students.push(line);
+    } else {
+      line.split(',').map(s => s.trim()).filter(Boolean).forEach(s => current.students.push(s));
+    }
   });
   return classes;
 }
 
+function formatName(raw, lastFirst, outFmt) {
+  if (outFmt === 'asis') return raw;
+  let first, last;
+  if (lastFirst) {
+    const i = raw.indexOf(',');
+    if (i === -1) { first = raw; last = ''; }
+    else { last = raw.slice(0, i).trim(); first = raw.slice(i + 1).trim(); }
+  } else {
+    const parts = raw.split(/\s+/);
+    last = parts.length > 1 ? parts.pop() : '';
+    first = parts.join(' ');
+  }
+  if (!last) return first;
+  return outFmt === 'lf' ? last + ', ' + first : first + ' ' + last;
+}
+
 function build() {
-  const classes = parseClasses(document.getElementById('students').value);
+  const lastFirst = document.getElementById('inFmt').value === 'lf';
+  const outFmt = document.getElementById('outFmt').value;
+  const classes = parseClasses(document.getElementById('students').value, lastFirst);
   const cols = document.getElementById('cols').value.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
   const striped = document.getElementById('stripe').checked;
   const extra = parseInt(document.getElementById('extra').value) || 0;
@@ -94,7 +145,7 @@ function build() {
     cols.forEach(col => { html += '<th>' + esc(col) + '</th>'; });
     html += '</tr></thead><tbody>';
     c.students.forEach(s => {
-      html += '<tr><td>' + esc(s) + '</td>' + cols.map(() => '<td></td>').join('') + '</tr>';
+      html += '<tr><td>' + esc(formatName(s, lastFirst, outFmt)) + '</td>' + cols.map(() => '<td></td>').join('') + '</tr>';
     });
     for (let i = 0; i < extra; i++) {
       html += '<tr><td></td>' + cols.map(() => '<td></td>').join('') + '</tr>';

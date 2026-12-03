@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grade Table Maker</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; color: #222; }
+  #controls { padding: 16px; max-width: 900px; margin: 0 auto; }
+  textarea { width: 100%; box-sizing: border-box; font-family: monospace; font-size: 14px; padding: 8px; }
+  label { display: block; font-weight: bold; margin: 12px 0 4px; }
+  .row { margin-top: 12px; }
+  button { padding: 8px 16px; font-size: 15px; margin-right: 8px; cursor: pointer; }
+  .hint { font-size: 13px; color: #666; margin: 2px 0 0; }
+
+  .page { padding: 16px; page-break-after: always; break-after: page; }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  .page h2 { margin: 0 0 10px; }
+  table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+  th, td { border: 1px solid #444; padding: 8px 6px; height: 28px; text-align: center; overflow-wrap: anywhere; }
+  th:first-child, td:first-child { width: 160px; text-align: left; }
+  th { background: #ddd; }
+  table.striped tbody tr:nth-child(even) td { background: #e9e9e9; }
+  table.striped tbody tr:nth-child(odd) td { background: #fff; }
+
+  @page { size: landscape; margin: 0.5in; }
+  @media print {
+    #controls { display: none; }
+    .page { padding: 0; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<div id="controls">
+  <h1>Grade Table Maker</h1>
+
+  <label for="students">Classes and students</label>
+  <textarea id="students" rows="8">period 1; sa, sb, sc
+period 2; sd, se, sf</textarea>
+  <p class="hint">One class per line: class name; then students separated by commas. Extra lines without a semicolon are added to the class above.</p>
+
+  <label for="cols">Column names (grade categories)</label>
+  <textarea id="cols" rows="2">CtoF, FtoC, Pythagorean</textarea>
+  <p class="hint">Separate with commas or new lines.</p>
+
+  <div class="row">
+    <label style="display:inline"><input type="checkbox" id="stripe" checked> Alternate white / light gray rows</label>
+  </div>
+  <div class="row">
+    <label style="display:inline">Extra blank rows per class: <input type="number" id="extra" value="0" min="0" max="30" style="width:60px"></label>
+  </div>
+  <div class="row">
+    <button onclick="build()">Make tables</button>
+    <button onclick="window.print()">Print (landscape)</button>
+  </div>
+</div>
+
+<div id="output"></div>
+
+<script>
+function esc(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function parseClasses(text) {
+  const classes = [];
+  let current = null;
+  text.split('\n').forEach(line => {
+    line = line.trim();
+    if (!line) return;
+    const i = line.indexOf(';');
+    if (i !== -1) {
+      current = { name: line.slice(0, i).trim(), students: [] };
+      classes.push(current);
+      line = line.slice(i + 1);
+    }
+    if (!current) return;
+    line.split(',').map(s => s.trim()).filter(Boolean).forEach(s => current.students.push(s));
+  });
+  return classes;
+}
+
+function build() {
+  const classes = parseClasses(document.getElementById('students').value);
+  const cols = document.getElementById('cols').value.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+  const striped = document.getElementById('stripe').checked;
+  const extra = parseInt(document.getElementById('extra').value) || 0;
+
+  let html = '';
+  classes.forEach(c => {
+    html += '<div class="page"><h2>' + esc(c.name) + '</h2>';
+    html += '<table class="' + (striped ? 'striped' : '') + '"><thead><tr><th>Student</th>';
+    cols.forEach(col => { html += '<th>' + esc(col) + '</th>'; });
+    html += '</tr></thead><tbody>';
+    c.students.forEach(s => {
+      html += '<tr><td>' + esc(s) + '</td>' + cols.map(() => '<td></td>').join('') + '</tr>';
+    });
+    for (let i = 0; i < extra; i++) {
+      html += '<tr><td></td>' + cols.map(() => '<td></td>').join('') + '</tr>';
+    }
+    html += '</tbody></table></div>';
+  });
+  document.getElementById('output').innerHTML = html;
+}
+
+build();
+</script>
+</body>
+</html>
